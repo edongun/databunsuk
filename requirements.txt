@@ -1,0 +1,10 @@
+# 집 PC(PyCharm)에서 돌릴 때: PyTorch는 GPU가 있으면 conda로 CUDA 버전 설치, 없으면 pip install torch
+pandas
+numpy
+scikit-learn
+matplotlib
+transformers
+sentencepiece
+protobuf
+google-genai
+python-dotenv
