@@ -1,0 +1,22 @@
+출간 후 30일 평균 별점 / 4~5점 비율 / 1~2점 비율 (n):
+  PJO4 Battle of the Labyrinth       4.38 / 87.9% / 0.0% (n=99)
+  PJO5 Last Olympian                 4.48 / 89.5% / 0.6% (n=314)
+  HOO1 Lost Hero                     4.48 / 90.2% / 1.0% (n=592)
+  HOO2 Son of Neptune                4.52 / 92.0% / 0.9% (n=903)
+  HOO3 Mark of Athena                4.48 / 88.8% / 2.5% (n=1,299)
+  HOO4 House of Hades                4.50 / 90.3% / 2.1% (n=1,366)
+  HOO5 Blood of Olympus              4.36 / 84.6% / 3.9% (n=1,583)
+  TOA1 Hidden Oracle                 4.31 / 84.5% / 3.4% (n=1,096)
+  TOA2 Dark Prophecy                 4.15 / 78.7% / 3.5% (n=578)
+  TOA3 Burning Maze                  4.43 / 89.2% / 2.8% (n=609)
+  TOA4 Tyrant's Tomb                 4.42 / 88.5% / 2.1% (n=427)
+  TOA5 Tower of Nero                 4.59 / 89.8% / 1.4% (n=785)
+  PJO6 Chalice of the Gods           4.51 / 90.4% / 1.4% (n=2,878)
+  PJO7 Wrath of the Triple Goddess   4.17 / 80.4% / 5.1% (n=1,677)
+출간 후 경과 기간별 평균 별점 / 1~2점 비율: Week 1 4.47 / 2.2% (n=5,859); Day 8-30 4.38 / 2.7% (n=8,580); Day 31-90 4.32 / 3.1% (n=8,996); Day 91-365 4.36 / 2.4% (n=10,612); After 1 year 4.29 / 2.4% (n=5,773)
+시리즈별 평균 별점: PJO 1-5 4.25 (n=14,124); Heroes of Olympus 4.42 (n=14,151); Trials of Apollo 4.32 (n=14,266); PJO 6-7 (return) 4.30 (n=5,751)
+시리즈별 책장 태그 비율:
+  PJO 1-5              Re-read 0.4%, Audiobook 1.1%, Favorites 2.3%, Kids / middle grade 7.3%, YA / teen 7.8%
+  Heroes of Olympus    Re-read 0.3%, Audiobook 0.8%, Favorites 5.8%, Kids / middle grade 4.0%, YA / teen 4.9%
+  Trials of Apollo     Re-read 0.3%, Audiobook 2.1%, Favorites 4.0%, Kids / middle grade 4.4%, YA / teen 3.1%
+  PJO 6-7 (return)     Re-read 0.1%, Audiobook 1.2%, Favorites 2.2%, Kids / middle grade 2.7%, YA / teen 1.5%
