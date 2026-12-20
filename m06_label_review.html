@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라벨 검수 - 퍼시 잭슨 리뷰</title>
+<!--
+  [라벨 검수 화면] AI 1차 라벨(labeling_sheet_ai.csv)을 직접 확인해 최종 라벨을 확정한다.
+  사용법: 이 파일을 크롬으로 열기 → 'CSV 불러오기'로 data/labeling/labeling_sheet_ai.csv 선택
+  단축키: Enter = AI 라벨이 맞음 / 1 긍정, 2 부정, 3 중립, 4 관계없음 = 직접 고르기 / ← → 이동 / M 메모 / T 원문 보이기·숨기기
+  번역: '번역 불러오기'로 translated_partN.csv(label_id, ko_text)를 불러오면 원문 위에 번역이 크게 표시된다
+        (여러 파일을 한꺼번에, 또는 하나씩 나눠 불러와도 됨. 시트에 ko_text 열이 있으면 그것도 사용)
+  진행 상황은 브라우저에 자동 저장되지만, 꼭 '내보내기'로 data/labeling/labeling_final.csv를 자주 저장할 것
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f5f1; --card: #ffffff; --text: #1d1d1b; --muted: #6b6a66; --line: #dddbd4;
+    --accent: #2f5d8a; --accent-text: #ffffff; --ai: #f1ede2; --low: #b45309; --high: #3f7d4e;
+    --pos: #2e7d4f; --neg: #b3402e; --neu: #6b6f76; --irr: #7a5ea8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #1a1a19; --card: #242422; --text: #ecebe6; --muted: #a3a29c; --line: #3a3936;
+      --accent: #7fb0e0; --accent-text: #10161c; --ai: #2f2c25; --low: #f0a35e; --high: #7cc28f;
+      --pos: #6fcf97; --neg: #ef8a78; --neu: #b4b8bf; --irr: #b9a2e6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .filebtn, select { font: inherit; font-size: .9rem; padding: 7px 12px; border-radius: 8px;
+         border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+  .primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .filebtn input { display: none; }
+  label.chk { font-size: .9rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .stats { margin: 16px 0 10px; display: flex; flex-wrap: wrap; gap: 16px; font-size: .92rem; color: var(--muted); }
+  .stats b { color: var(--text); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .card { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: .88rem; color: var(--muted); }
+  .badge { padding: 2px 9px; border-radius: 999px; font-size: .8rem; border: 1px solid currentColor; }
+  .badge.low { color: var(--low); } .badge.high { color: var(--high); }
+  .done-badge { color: var(--accent); }
+  .text { margin: 14px 0; font-size: 1.08rem; line-height: 1.7; max-height: 46vh; overflow-y: auto;
+          white-space: pre-wrap; word-break: break-word; }
+  .ko { font-size: 1.12rem; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+  .orig { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
+          font-size: .9rem; line-height: 1.6; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  .orig-label { font-size: .75rem; letter-spacing: .02em; color: var(--muted); display: block; margin-bottom: 4px; }
+  .ai { background: var(--ai); border-radius: 10px; padding: 10px 14px; font-size: .95rem; }
+  .ai .lbl { font-weight: 700; }
+  .choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .choice { padding: 12px 6px; font-size: 1rem; border-width: 2px; }
+  .choice small { display: block; color: var(--muted); font-size: .75rem; }
+  .choice.is-ai { border-style: dashed; }
+  .choice.is-final { color: var(--accent-text); }
+  .choice[data-l="긍정"].is-final { background: var(--pos); border-color: var(--pos); }
+  .choice[data-l="부정"].is-final { background: var(--neg); border-color: var(--neg); }
+  .choice[data-l="중립"].is-final { background: var(--neu); border-color: var(--neu); }
+  .choice[data-l="관계없음"].is-final { background: var(--irr); border-color: var(--irr); }
+  .row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .row input { flex: 1; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+               background: var(--bg); color: var(--text); }
+  .nav { display: flex; justify-content: space-between; margin-top: 14px; }
+  .help { margin-top: 18px; font-size: .85rem; color: var(--muted); line-height: 1.7; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: .8rem; }
+  .empty { text-align: center; padding: 60px 10px; color: var(--muted); line-height: 1.8; }
+  .warn { color: var(--low); font-size: .85rem; }
+  @media (max-width: 560px) { .choices { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>라벨 검수</h1>
+    <div class="tools">
+      <label class="filebtn">CSV 불러오기<input type="file" id="file" accept=".csv"></label>
+      <label class="filebtn">번역 불러오기<input type="file" id="koFile" accept=".csv" multiple></label>
+      <select id="order" title="보는 순서">
+        <option value="low">확신도 낮음부터</option>
+        <option value="id">label_id 순서</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="onlyTodo">미확인만</label>
+      <button class="primary" id="export">내보내기</button>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+  <div class="bar"><div id="progress"></div></div>
+  <div id="storageWarn" class="warn"></div>
+
+  <div id="main">
+    <div class="empty">
+      <b>data/labeling/labeling_sheet_ai.csv</b>를 불러오세요.<br>
+      이전에 내보낸 <b>labeling_final.csv</b>를 불러오면 확인한 라벨이 그대로 이어집니다.
+    </div>
+  </div>
+
+  <div class="help">
+    <kbd>Enter</kbd> AI 라벨이 맞음 · <kbd>1</kbd> 긍정 <kbd>2</kbd> 부정 <kbd>3</kbd> 중립 <kbd>4</kbd> 관계없음 ·
+    <kbd>←</kbd> 이전 <kbd>→</kbd> 다음 · <kbd>M</kbd> 메모 입력 (입력 중 <kbd>Esc</kbd>로 빠져나오기) · <kbd>T</kbd> 원문 보이기/숨기기<br>
+    <b>번역 불러오기</b>로 translated_partN.csv를 불러오면 번역이 함께 보입니다. 번역은 이해를 돕는 보조 자료입니다. 반어나 팬덤식 과장이 애매하면 AI 이유와 원문을 함께 보고 판단하세요.<br>
+    진행 상황은 이 브라우저에 자동 저장되지만, 브라우저 기록을 지우면 사라질 수 있으니 <b>내보내기</b>를 자주 눌러
+    <b>data/labeling/labeling_final.csv</b>로 저장하세요.
+  </div>
+</div>
+
+<script>
+const LABELS = ["긍정", "부정", "중립", "관계없음"];
+const STORE_KEY = "pj_label_review_v1";
+const KO_KEY = "pj_label_review_ko_v1";   // 번역은 용량이 커서 따로 저장
+let koMap = {};                            // label_id → 한국어 번역
+const BASE_COLS = ["label_id", "review_id", "book_title", "review_text", "ko_text", "ai_label", "ai_confidence", "ai_reason"];
+
+let rows = [];         // CSV 행
+let order = [];        // 보는 순서 (rows의 인덱스)
+let pos = 0;           // order 안의 현재 위치
+let store = { labels: {}, orderMode: "low", lastId: null, showOriginal: true };
+let canSave = true;
+
+// ── 저장 ──────────────────────────────────────────
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) store = Object.assign(store, JSON.parse(raw));
+  } catch (e) { canSave = false; }
+}
+function saveStore() {
+  if (!canSave) return;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+  catch (e) {
+    canSave = false;
+    document.getElementById("storageWarn").textContent =
+      "이 브라우저에서는 자동 저장이 되지 않습니다. 내보내기를 자주 눌러 주세요.";
+  }
+}
+
+// ── CSV ───────────────────────────────────────────
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, "");
+  const out = []; let row = []; let field = ""; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0] !== "") out.push(row);
+      row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); out.push(row); }
+  const head = out.shift() || [];
+  return out.map(r => Object.fromEntries(head.map((h, i) => [h.trim(), r[i] ?? ""])));
+}
+function toCSV(list, cols) {
+  const esc = v => {
+    const s = v == null ? "" : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return "\uFEFF" + [cols.join(","), ...list.map(r => cols.map(c => esc(r[c])).join(","))].join("\r\n");
+}
+
+// ── 순서와 이동 ───────────────────────────────────
+function koOf(r) { return r.ko_text || koMap[r.label_id] || ""; }
+function loadKo() { try { koMap = JSON.parse(localStorage.getItem(KO_KEY) || "{}"); } catch (e) { koMap = {}; } }
+function saveKo() {
+  try { localStorage.setItem(KO_KEY, JSON.stringify(koMap)); }
+  catch (e) { document.getElementById("storageWarn").textContent = "번역이 커서 브라우저에 저장하지 못했습니다. 다음에 열 때 번역 파일을 다시 불러오세요."; }
+}
+function isDone(r) { const s = store.labels[r.label_id]; return !!(s && s.label); }
+function buildOrder() {
+  const idx = rows.map((_, i) => i);
+  const num = i => Number(rows[i].label_id) || 0;
+  if (store.orderMode === "low") {
+    const rank = i => (rows[i].ai_confidence === "낮음" ? 0 : rows[i].ai_confidence === "높음" ? 1 : 2);
+    idx.sort((a, b) => rank(a) - rank(b) || num(a) - num(b));
+  } else idx.sort((a, b) => num(a) - num(b));
+  order = idx;
+}
+function onlyTodo() { return document.getElementById("onlyTodo").checked; }
+function move(step) {
+  if (!order.length) return;
+  let p = pos;
+  for (let n = 0; n < order.length; n++) {
+    p += step;
+    if (p < 0 || p >= order.length) return render();   // 끝이면 그대로
+    if (!onlyTodo() || !isDone(rows[order[p]])) { pos = p; break; }
+  }
+  render();
+}
+function firstTodo() {
+  const p = order.findIndex(i => !isDone(rows[i]));
+  return p === -1 ? 0 : p;
+}
+
+// ── 라벨 확정 ─────────────────────────────────────
+function setLabel(label) {
+  const r = rows[order[pos]];
+  if (!r || !LABELS.includes(label)) return;
+  const prev = store.labels[r.label_id] || {};
+  store.labels[r.label_id] = { label, memo: prev.memo || "", at: new Date().toISOString() };
+  store.lastId = r.label_id;
+  saveStore();
+  move(1);
+}
+function setMemo(text) {
+  const r = rows[order[pos]];
+  if (!r) return;
+  const prev = store.labels[r.label_id] || { label: "", at: "" };
+  store.labels[r.label_id] = Object.assign(prev, { memo: text });
+  saveStore();
+}
+
+// ── 화면 ──────────────────────────────────────────
+function renderStats() {
+  const done = rows.filter(isDone);
+  const agree = done.filter(r => store.labels[r.label_id].label === r.ai_label).length;
+  const counts = LABELS.map(l => `${l} ${done.filter(r => store.labels[r.label_id].label === l).length}`).join(" · ");
+  document.getElementById("stats").innerHTML =
+    `<span>확인 <b>${done.length.toLocaleString()}</b> / ${rows.length.toLocaleString()}</span>` +
+    `<span>AI와 일치 <b>${done.length ? (agree / done.length * 100).toFixed(1) : "0.0"}%</b></span>` +
+    `<span>${counts}</span>` +
+    `<span>번역 <b>${rows.filter(r => koOf(r)).length.toLocaleString()}</b>건</span>`;
+  document.getElementById("progress").style.width = rows.length ? (done.length / rows.length * 100) + "%" : "0";
+}
+function render() {
+  renderStats();
+  const main = document.getElementById("main");
+  if (!rows.length) return;
+  if (onlyTodo() && rows.every(isDone)) {
+    main.innerHTML = `<div class="empty">모든 리뷰를 확인했습니다. <b>내보내기</b>를 눌러 labeling_final.csv로 저장하세요.</div>`;
+    return;
+  }
+  const r = rows[order[pos]];
+  const s = store.labels[r.label_id] || {};
+  const conf = r.ai_confidence === "낮음" ? "low" : "high";
+  main.innerHTML = `
+    <div class="card">
+      <div class="meta">
+        <span>#${r.label_id}</span><span>${escapeHtml(r.book_title)}</span>
+        ${r.ai_confidence ? `<span class="badge ${conf}">확신도 ${escapeHtml(r.ai_confidence)}</span>` : ""}
+        ${s.label ? `<span class="badge done-badge">확인함: ${escapeHtml(s.label)}</span>` : ""}
+        <span>${pos + 1} / ${order.length}</span>
+      </div>
+      <div class="text">${koOf(r)
+        ? `<div class="ko">${escapeHtml(koOf(r))}</div>` +
+          (store.showOriginal ? `<div class="orig"><span class="orig-label">원문 (T로 숨기기)</span>${escapeHtml(r.review_text)}</div>` : "")
+        : escapeHtml(r.review_text)}</div>
+      <div class="ai">AI: <span class="lbl">${escapeHtml(r.ai_label || "없음")}</span>
+        ${r.ai_reason ? ` — ${escapeHtml(r.ai_reason)}` : ""}</div>
+      <div class="choices">
+        ${LABELS.map((l, i) => `<button class="choice${l === r.ai_label ? " is-ai" : ""}${l === s.label ? " is-final" : ""}"
+            data-l="${l}">${l}<small>${i + 1}${l === r.ai_label ? " · AI" : ""}</small></button>`).join("")}
+      </div>
+      <div class="row"><input id="memo" placeholder="메모 (판단이 애매했던 이유 등)" value="${escapeHtml(s.memo || "")}"></div>
+      <div class="nav">
+        <button id="prev">← 이전</button>
+        <button class="primary" id="accept">AI 라벨이 맞음 (Enter)</button>
+        <button id="next">다음 →</button>
+      </div>
+    </div>`;
+  main.querySelectorAll(".choice").forEach(b => b.onclick = () => setLabel(b.dataset.l));
+  document.getElementById("prev").onclick = () => move(-1);
+  document.getElementById("next").onclick = () => move(1);
+  document.getElementById("accept").onclick = () => setLabel(r.ai_label);
+  const memo = document.getElementById("memo");
+  memo.oninput = () => setMemo(memo.value);
+  memo.onkeydown = e => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); memo.blur(); } };
+}
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ── 이벤트 ────────────────────────────────────────
+document.addEventListener("keydown", e => {
+  if (!rows.length || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const r = rows[order[pos]];
+  if (e.key === "Enter") { e.preventDefault(); if (r) setLabel(r.ai_label); }
+  else if (["1", "2", "3", "4"].includes(e.key)) setLabel(LABELS[Number(e.key) - 1]);
+  else if (e.key === "ArrowLeft") move(-1);
+  else if (e.key === "ArrowRight") move(1);
+  else if (e.key.toLowerCase() === "m") { e.preventDefault(); document.getElementById("memo")?.focus(); }
+  else if (e.key.toLowerCase() === "t") { store.showOriginal = !store.showOriginal; saveStore(); render(); }
+});
+
+document.getElementById("file").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const list = parseCSV(await f.text());
+  const need = ["label_id", "review_text", "ai_label"];
+  const miss = need.filter(c => !(list[0] && c in list[0]));
+  if (miss.length) { alert("필요한 열이 없습니다: " + miss.join(", ")); return; }
+  // 파일에 이미 확정된 라벨이 있으면 (이전에 내보낸 파일) 브라우저에 없는 것만 채운다
+  let restored = 0;
+  list.forEach(r => {
+    if (r.label && LABELS.includes(r.label) && !(store.labels[r.label_id] && store.labels[r.label_id].label)) {
+      store.labels[r.label_id] = { label: r.label, memo: r.memo || "", at: r.reviewed_at || "" };
+      restored++;
+    }
+  });
+  saveStore();
+  rows = list;
+  buildOrder();
+  pos = firstTodo();
+  document.getElementById("order").value = store.orderMode;
+  render();
+  if (restored) alert(`파일에 있던 확정 라벨 ${restored}건을 불러왔습니다.`);
+};
+
+document.getElementById("order").onchange = e => {
+  store.orderMode = e.target.value; saveStore();
+  const cur = rows[order[pos]];
+  buildOrder();
+  pos = cur ? order.findIndex(i => rows[i] === cur) : 0;
+  render();
+};
+document.getElementById("onlyTodo").onchange = () => {
+  if (onlyTodo() && rows.length && isDone(rows[order[pos]])) pos = firstTodo();
+  render();
+};
+
+document.getElementById("export").onclick = () => {
+  if (!rows.length) return alert("먼저 CSV를 불러오세요.");
+  const cols = BASE_COLS.filter(c => c in rows[0] || c === "ko_text").concat(["label", "memo", "reviewed_at"]);
+  const out = rows.map(r => {
+    const s = store.labels[r.label_id] || {};
+    return Object.assign({}, r, { ko_text: koOf(r), label: s.label || "", memo: s.memo || "", reviewed_at: s.at || "" });
+  });
+  const blob = new Blob([toCSV(out, cols)], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "labeling_final.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+document.getElementById("koFile").onchange = async e => {
+  let added = 0;
+  for (const f of e.target.files) {
+    for (const r of parseCSV(await f.text())) {
+      if (r.label_id && r.ko_text && r.ko_text.trim()) { koMap[r.label_id] = r.ko_text.trim(); added++; }
+    }
+  }
+  saveKo();
+  render();
+  alert(`번역 ${added.toLocaleString()}건을 불러왔습니다. (지금까지 ${Object.keys(koMap).length.toLocaleString()}건)`);
+  e.target.value = "";
+};
+
+loadStore();
+loadKo();
+document.getElementById("order").value = store.orderMode;
+renderStats();
+</script>
+</body>
+</html>
